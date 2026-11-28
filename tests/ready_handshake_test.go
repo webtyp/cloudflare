@@ -16,18 +16,10 @@ import (
 //	The Workers runtime canceled this request because it detected that your
 //	Worker's code had hung and would never generate a response.
 //
-// The cause is the Go→JS startup handshake. assets/worker.mjs hands each Go
-// instance its own runtime context, and assets/wasm_exec_worker.js installs a
-// Proxy over the real global so that js.Global().Get("context") — and ONLY that
-// property name — resolves per instance:
-//
-//	get(target, prop) {
-//	    if (prop === 'context') { return context; }   // per instance
-//	    return Reflect.get(...arguments);             // the REAL, shared global
-//	}
-//
-// Ready() reads js.Global().Get("workers"), which falls through to the shared
-// global. worker.mjs assigns globalThis.workers on every invocation, so once two
+// The cause was the Go→JS startup handshake. assets/worker.mjs hands the Go instance its
+// runtime context as globalThis.context = {env, connect, binding}; the WebAssembly bridge of
+// the time scoped that one name per instance, and Ready() read js.Global().Get("workers"), a
+// shared global instead. worker.mjs assigns globalThis.workers on every invocation, so once two
 // requests overlap — and they overlap the moment startup awaits anything, e.g. a
 // D1 schema sync — the later request's assignment wins, and the earlier
 // instance's Ready() resolves the WRONG promise. Its own `await readyPromise`

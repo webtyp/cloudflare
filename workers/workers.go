@@ -12,13 +12,12 @@ import (
 // fn is called for every incoming HTTP request to the Worker.
 // This must be called from main(); it never returns.
 //
-// Uses the binding pattern from goflare/assets/worker.mjs:
+// Uses the binding pattern of assets/worker.mjs:
 //
 //	binding.handleRequest is called per request with the JS Request object.
-//	binding is accessed via js.Global().Get("context") — injected by wasm_exec.js Proxy.
+//	binding is reached through js.Global().Get("context"), which worker.mjs sets before importing the edge.
 func Handle(fn func(*Response, *Request)) {
-	// Access the runtime context injected by worker.mjs into go.run(instance, ctx).
-	// wasm_exec.js patches global with a Proxy: global.context → ctx = {env, binding}.
+	// The runtime context worker.mjs sets before importing the edge: {env, connect, binding}.
 	binding := js.Global().Get("context").Get("binding")
 
 	binding.Set("handleRequest", js.FuncOf(func(this js.Value, args []js.Value) any {
@@ -35,7 +34,7 @@ func Handle(fn func(*Response, *Request)) {
 			w := newResponse()
 
 			// The request boundary is the last place a panic can be caught. Past it the
-			// wasm instance dies and Cloudflare answers 1101 "Worker threw exception" with
+			// Go instance dies and Cloudflare answers 1101 "Worker threw exception" with
 			// the cause nowhere to be found — and it takes every in-flight request with it.
 			// res is named so the recovered path still answers, instead of resolving the
 			// promise with an undefined Response.
@@ -59,10 +58,8 @@ func Handle(fn func(*Response, *Request)) {
 // Called automatically by Handle(). Call manually only if not using Handle().
 //
 // It reads the callback from context.binding — the same instance-scoped door
-// Handle() uses — never from a bare global. js.Global() is a Proxy
-// (assets/wasm_exec_worker.js) that resolves ONLY the "context" property per wasm
-// instance; every other name resolves to the single object shared by the whole
-// isolate, where a second request would silently clobber the signal. See
+// Handle() uses — never from another global, shared by every request of the isolate,
+// where a second request would silently clobber the signal. See
 // assets/worker.mjs's start() for the JS side of this contract.
 func Ready() {
 	ready := js.Global().Get("context").Get("binding").Get("ready")

@@ -13,7 +13,7 @@ go get webtyp.com/cloudflare/r2
 go get webtyp.com/cloudflare/log
 ```
 
-Requires Go 1.25+ and TinyGo for the `//go:build wasm` packages.
+Requires Go 1.25+; `web/edge` compiles to JavaScript with goesm (no WebAssembly).
 
 ## Minimal `edge/main.go`
 
@@ -64,7 +64,7 @@ Built with `goflare` (or any bundler reading `webtyp.com/cloudflare/assets`):
 
 ```bash
 go install webtyp.com/goflare/cmd/goflare@latest
-goflare build   # → .build/edge.js + .build/edge.wasm
+goflare build   # → .build/edge.js (main module) + .build/app.js (goesm output)
 goflare deploy  # → Cloudflare Workers API
 ```
 

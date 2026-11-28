@@ -75,8 +75,7 @@ and `{success,errors,result}` envelope parsing. Reuse it there.
 
 Use `webtyp.com/fmt` instead of `fmt`/`errors`/`strconv`/`strings`.
 Verify with `GOOS=js GOARCH=wasm go list -deps ./<pkg>/` before shipping —
-`go list` under the *Go* toolchain accepts imports TinyGo will reject or that
-silently bloat the binary. `crypto/*` stdlib is a documented exception in
+every extra import is more JavaScript in the edge module goesm emits. `crypto/*` stdlib is a documented exception in
 `webtyp/crypto` — it does not apply here; this repo has no reason to touch
 crypto directly.
 
@@ -84,16 +83,16 @@ crypto directly.
 
 A Worker's Go instance is started **once per isolate**, not once per request
 (fixed 2026-08-25, `goflare` v0.5.15+ — see that repo's git history for the
-production incident this closed). Three invariants keep that true; breaking
+production incident this closed). Two invariants keep that true; breaking
 any of them reintroduces either a request-hang bug or a per-request cost
 regression:
 
-1. **`js.Global()` only isolates the `"context"` property per instance.**
-   `assets/wasm_exec_worker.js`'s Proxy (`run(instance, context)`) resolves
-   `js.Global().Get("context")` to the specific `context` closed over by
-   *this* instance's `run()` call — every other global name falls through to
-   the one real `globalThis`, shared by every concurrent request in the
-   isolate. **Never coordinate anything through a bare `globalThis` slot** —
+1. **The edge is JavaScript only.** `web/edge` compiles with goesm to an ES
+   Module that `goflare` uploads as `app.js`; `assets/worker.mjs` is the main
+   module, imports it on the first event and hands Go
+   `globalThis.context = {env, connect, binding}`. There is no WebAssembly and
+   no `wasm_exec.js` on the edge (`TestWorkerRuntime_HasNoWebAssembly`).
+   **Never coordinate anything through any other `globalThis` slot** —
    route it through `context.binding`, the same door `Handle()` already uses
    for `handleRequest`. A shared-global handshake is exactly the bug that got
    fixed here; it is not a hypothetical.
@@ -102,26 +101,17 @@ regression:
    state mutates across concurrent requests (e.g. sharing D1 session instances),
    leading to race conditions and version mixing across distinct client sessions.
 2. **`main()` must always signal readiness or fail loudly — never just
-   return.** `assets/worker.mjs`'s `start()` observes the promise `go.run`
-   returns (which settles when Go's `main()` exits) specifically so a
-   `main()` that returns early — a missing binding, a missing secret — throws
-   a named error instead of leaving every future request in the isolate
-   hanging forever with nothing logged. Don't strip that observation to
+   return.** `assets/worker.mjs`'s `start()` races `binding.ready()` against a
+   bounded timeout (`startTimeoutMs`) that rejects with a named error, so a
+   `main()` that returns early — a missing binding, a missing secret — fails
+   the first request with a message instead of leaving every request in the
+   isolate hanging forever with nothing logged. Don't strip that bound to
    "simplify" the JS glue.
-3. **`runtime.ticks` must return `int64` nanoseconds as a `BigInt`, matching
-   TinyGo's own `targets/wasm_exec.js` exactly.** Getting the ABI wrong here
-   doesn't error — it traps the module during package init, before `main()`
-   runs, before anything can log. Every Worker that reads the clock
-   (`time.Now()`, `unixid`, `jwt`) hits it. If you ever touch
-   `assets/wasm_exec_worker.js`, diff it against the TinyGo-installed copy
-   (`$(tinygo env TINYGOROOT)/targets/wasm_exec.js`) for the current TinyGo
-   version before assuming a stock function is correct.
 
 ## Testing
 
-`workers`/`edge`/`d1`/`r2` are `//go:build wasm` — they run in a real browser
-(via `wasmbrowsertest` under the hood, not the Go toolchain's `GOOS=js` backend
-which accepts imports TinyGo would reject). Use `gotest` (ecosystem runner,
+`workers`/`edge`/`d1`/`r2` are `//go:build wasm` — their tests run in a real browser
+(via `wasmbrowsertest` under the hood). Use `gotest` (ecosystem runner,
 see `webtyp/devflow/docs/GOTEST.md`):
 
 ```bash

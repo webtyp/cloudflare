@@ -8,11 +8,8 @@ import (
 	"testing"
 )
 
-// workerMJS is the source that assets/embed.go embeds with //go:embed and
-// goflare's javascripts.go bundles verbatim into every deployed edge.js.
-// Asserting on the source rather than on the built bundle is deliberate:
-// bundleJS minifies, and a minified body cannot be read for the structural
-// properties below.
+// workerMJS is the source that assets/embed.go embeds with //go:embed and goflare deploys as
+// the main module (edge.js), next to the goesm output of the edge (app.js).
 const workerMJS = "../assets/worker.mjs"
 
 // TestWorkerRuntime_StartsOncePerIsolate pins the two properties that keep the
@@ -52,9 +49,8 @@ func TestWorkerRuntime_StartsOncePerIsolate(t *testing.T) {
 	js := string(src)
 
 	// 1. The readiness handshake must not travel through a shared global.
-	//    wasm_exec_worker.js's Proxy resolves only "context" per instance; every
-	//    other global name — globalThis.workers included — is the one real object
-	//    shared by every request in the isolate.
+	//    Only globalThis.context belongs to the Go instance; every other global
+	//    name — globalThis.workers included — is shared by every request in the isolate.
 	if strings.Contains(js, "globalThis.workers") {
 		t.Error("worker.mjs still routes the readiness handshake through globalThis.workers: " +
 			"that slot is shared by every request in the isolate, so one request's Ready() " +
@@ -77,37 +73,42 @@ func TestWorkerRuntime_StartsOncePerIsolate(t *testing.T) {
 			"registers handleRequest on, so a fresh one forces a fresh instance — a full wasm " +
 			"instantiation plus a complete main() re-run (schema sync included) on every request")
 	}
-	for _, perRequest := range []string{"new Go()", "new WebAssembly.Instance"} {
-		if strings.Contains(fetchBody, perRequest) {
-			t.Errorf("fetch() constructs %s per request: a Worker must instantiate once per "+
-				"isolate and reuse it", perRequest)
-		}
+	// Importing the Go module inside fetch would re-run main() (schema sync included) on
+	// every request: the import belongs to start(), which runs once.
+	if strings.Contains(fetchBody, "import(") {
+		t.Error("fetch() imports the Go module per request: main() must run once per isolate")
 	}
 
-	// 3. Startup must not ignore Go exiting. main() returning without signalling
-	//    readiness leaves the startup promise unresolved — and because startup is
-	//    cached for the life of the isolate, that hangs EVERY later request with
-	//    nothing logged. Observing the result of go.run turns the silent hang into
-	//    a named error. Every consumer error path that prints and returns (missing
-	//    binding, missing secret) depends on this to be diagnosable at all.
+	// 3. Startup must not hang when Go never registers its handler. A main() that prints an
+	//    error and returns (missing binding, missing secret) never calls ready(); because
+	//    startup is cached for the life of the isolate, an unbounded wait hangs EVERY later
+	//    request with nothing logged. start() races ready against a bounded timeout that
+	//    rejects with a named error.
 	startBody, ok := functionBody(js, "async function start(")
 	if !ok {
 		t.Fatal("could not locate start() in worker.mjs")
 	}
-	run := strings.Index(startBody, "go.run(")
-	if run < 0 {
-		t.Fatal("start() never calls go.run()")
-	}
-	if !strings.Contains(startBody[run:], ".then(") {
-		t.Error("start() discards the promise returned by go.run(): a main() that returns " +
-			"without signalling readiness would leave startup pending forever, hanging every " +
-			"request in the isolate with no diagnostic")
+	if !strings.Contains(startBody, "Promise.race(") || !strings.Contains(startBody, "setTimeout(") ||
+		!strings.Contains(startBody, "did not register a request handler") {
+		t.Error("start() waits for ready() without a bound: a main() that returns without " +
+			"registering a handler would leave startup pending forever, hanging every request " +
+			"in the isolate with no diagnostic")
 	}
 }
 
-// functionBody returns the source between the brace that opens the declaration
-// starting at marker and its matching close. It is brace-counting only — enough
-// for the hand-written, string-literal-free entry points in worker.mjs.
+// The edge is JavaScript only (goesm): the module Worker never instantiates WebAssembly.
+func TestWorkerRuntime_HasNoWebAssembly(t *testing.T) {
+	src, err := os.ReadFile(workerMJS)
+	if err != nil {
+		t.Fatalf("read %s: %v", workerMJS, err)
+	}
+	for _, wasm := range []string{"WebAssembly", ".wasm", "new Go()", "go.run("} {
+		if strings.Contains(string(src), wasm) {
+			t.Errorf("worker.mjs mentions %q: the edge is a goesm ES Module, never WebAssembly", wasm)
+		}
+	}
+}
+
 func functionBody(src, marker string) (string, bool) {
 	i := strings.Index(src, marker)
 	if i < 0 {

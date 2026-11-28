@@ -20,19 +20,18 @@ Build tags kept them from cross-importing by accident, but one module meant one 
 | `d1/` | `//go:build wasm` | D1 adapter (`storage.Compiler` + `storage.Conn` over `context.env` binding) for `webtyp/orm`. |
 | `r2/` | `//go:build wasm` | R2 bucket adapter over `context.env` binding (`Put`/`Get`/`Delete`/`List`). `r2.NewFiles(bucket)` is the `files.Store` of an app deployed on Workers; append is read-modify-write. |
 | `log/` | `//go:build wasm` | Minimal edge logging — `Reject` (4xx), `Fail` (5xx), `Panic` (recovered at request boundary). |
-| `assets/` | `//go:build !wasm` | JS half of the runtime (`wasm_exec_worker.js`, `runtime.mjs`, `worker.mjs`) embedded for `goflare`'s bundler (`assets/embed.go`). `!wasm`-tagged — a Worker never reads its own source as data. |
+| `assets/` | `//go:build !wasm` | JS half of the runtime (`worker.mjs`, the main module that imports the goesm output as `app.js`) embedded for `goflare` (`assets/embed.go`). `!wasm`-tagged — a Worker never reads its own source as data. |
 
 ## Isolate lifecycle — the contract
 
-A Worker's Go instance is started **once per isolate**, not per request (fixed 2026-08-25, `goflare` v0.5.15). Three invariants keep it true — see `AGENTS.md`:
+A Worker's Go instance is started **once per isolate**, not per request (fixed 2026-08-25, `goflare` v0.5.15). Two invariants keep it true — see `AGENTS.md`:
 
-1. **`js.Global()` only isolates `context` per instance.** `assets/wasm_exec_worker.js`'s Proxy resolves `js.Global().Get("context")` per instance; every other global name is the single `globalThis` shared by all concurrent requests. Never coordinate via a bare `globalThis` slot — route through `context.binding`.
-2. **`main()` must signal readiness or fail loudly.** `assets/worker.mjs`'s `start()` observes `go.run`'s promise so a `main()` that returns early (missing binding/secret) throws a named error; otherwise every future request hangs with nothing logged.
-3. **`runtime.ticks` ABI.** Must return `int64` nanoseconds as `BigInt`, matching TinyGo's `targets/wasm_exec.js`. Getting it wrong traps during package init, before `main()` runs, before anything can log. Diff against `$(tinygo env TINYGOROOT)/targets/wasm_exec.js` before touching `wasm_exec_worker.js`.
+1. **One Go instance, one context.** The edge is a goesm ES Module (`app.js`, no WebAssembly); `assets/worker.mjs` imports it once, on the first event, with `globalThis.context = {env, connect, binding}`. Coordinate only through `context.binding`, never another `globalThis` slot.
+2. **`main()` must signal readiness or fail loudly.** `start()` races `binding.ready()` against `startTimeoutMs`, so a `main()` that returns early (missing binding/secret) fails with a named error instead of hanging every request with nothing logged.
 
 ## JS runtime bundling
 
-`assets/wasm_exec_worker.js` (TinyGo glue, IIFE-stripped), `assets/runtime.mjs` (`loadModule` + `createRuntimeContext`), and `assets/worker.mjs` (`fetch`/`scheduled`/`queue` + `export default`) are the JS half of the Go contract. They live here, not in `goflare`, and are exposed via `assets/embed.go` for `goflare`'s `javascripts.go` to bundle.
+`assets/worker.mjs` (`fetch`/`scheduled`/`queue` + `export default`, startup once per isolate) is the JS half of the Go contract. It lives here, not in `goflare`, and is exposed via `assets/embed.go` (`WorkerMJS`, `AppModule`): `goflare` uploads it as the main module `edge.js` and the goesm output of `web/edge` as `app.js`.
 
 `__GOFLARE_VERSION__` in `worker.mjs` is left as text; `goflare`'s bundler does the substitution.
 
@@ -63,8 +62,6 @@ cloudflare/
 ├── r2/                 # R2 adapter
 ├── log/                # edge logging
 ├── assets/             # JS runtime + embed.go
-│   ├── wasm_exec_worker.js
-│   ├── runtime.mjs
 │   ├── worker.mjs
 │   └── embed.go        # !wasm embed for tooling
 ├── tests/              # edge/workers/r2 conformance + runtime ABI tests
