@@ -27,9 +27,11 @@ require (
 
 require (
 	webtyp.com/calendar v0.1.0 // indirect
-	webtyp.com/crud v0.0.15 // indirect
+	webtyp.com/crud v0.0.20 // indirect
 	webtyp.com/definitioncheck v0.0.3 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.15 // indirect
+	webtyp.com/msgtype v0.1.2 // indirect
+	webtyp.com/securityevent v0.0.2 // indirect
 	webtyp.com/time v0.6.7 // indirect
 )
