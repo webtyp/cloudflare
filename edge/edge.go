@@ -110,8 +110,30 @@ func (c *wasmContext) SetValue(key, value string) {
 	}
 }
 
+// headerClientIP is where Cloudflare puts the address of the client that reached its edge. Cloudflare writes it
+// itself and drops any copy the client sends, so unlike X-Forwarded-For it cannot be forged.
+const headerClientIP = "CF-Connecting-IP"
+
+// Value answers router.ContextKeyRemoteAddr, which every transport must fill (router), from CF-Connecting-IP: a
+// Worker has no socket, and Cloudflare's header is the one address the client cannot write. It is given in the
+// "host:port" form of net/http's RemoteAddr (port 0), with an IPv6 literal in brackets, so auth.ClientIP reads it
+// the same way on every transport.
 func (c *wasmContext) Value(key string) string {
-	return c.vals.Value(key)
+	if v := c.vals.Value(key); v != "" || key != router.ContextKeyRemoteAddr {
+		return v
+	}
+	return remoteAddrOf(c.req.Header(headerClientIP))
+}
+
+// remoteAddrOf writes ip as a RemoteAddr: "203.0.113.7:0", "[2001:db8::1]:0"; "" stays "".
+func remoteAddrOf(ip string) string {
+	if ip == "" {
+		return ""
+	}
+	if fmt.Contains(ip, ":") {
+		return "[" + ip + "]:0"
+	}
+	return ip + ":0"
 }
 
 func (c *wasmContext) SetAssurance(a model.Assurance) {
