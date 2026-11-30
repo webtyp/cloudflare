@@ -13,8 +13,10 @@
 | [TestEdgeRegistrationRejectsWildcard](../tests/edge_params_test.go) | EdgeRegistrationRejectsWildcard |
 | [TestEdgeSubtreeRouteStillMatches](../tests/edge_params_test.go) | EdgeSubtreeRouteStillMatches |
 | [TestFiles_BucketFailureIs502AndKeepsTheCause](../tests/files_test.go) | Files_BucketFailureIs502AndKeepsTheCause |
+| [TestFiles_GeneratedKeysAreNotGuessable](../tests/files_test.go) | a generated key carries 128 bits from the CSPRNG and never repeats |
 | [TestFiles_MountRegistersUploadPrivateAndServePublic](../tests/files_test.go) | Files_MountRegistersUploadPrivateAndServePublic |
 | [TestFiles_NewRejectsPrefixWithoutSlash](../tests/files_test.go) | Files_NewRejectsPrefixWithoutSlash |
+| [TestFiles_PrivateServeRequiresRead](../tests/files_test.go) | a Private store serves only to a caller holding files/Read |
 | [TestFiles_PerOwnerIsolatesUsers](../tests/files_test.go) | Files_PerOwnerIsolatesUsers |
 | [TestFiles_PerOwnerReplacesPriorUpload](../tests/files_test.go) | Files_PerOwnerReplacesPriorUpload |
 | [TestFiles_PerOwnerValidationFailureDoesNotOverwriteData](../tests/files_test.go) | Files_PerOwnerValidationFailureDoesNotOverwriteData |

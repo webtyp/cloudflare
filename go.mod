@@ -15,17 +15,18 @@ require (
 require (
 	webtyp.com/json v0.5.40
 	webtyp.com/model v0.2.26
-	webtyp.com/router v0.5.10
+	webtyp.com/router v0.5.11
 )
 
 require (
 	webtyp.com/context v0.0.23
+	webtyp.com/crypto v0.0.33
 	webtyp.com/files v0.0.4
 	webtyp.com/filetype v0.1.1
-	webtyp.com/unixid v0.3.1
 )
 
 require (
+	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/calendar v0.1.0 // indirect
 	webtyp.com/crud v0.0.20 // indirect
 	webtyp.com/definitioncheck v0.0.3 // indirect

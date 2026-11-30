@@ -79,7 +79,7 @@ func (c *wasmContext) Path() string { return c.path }
 
 // RawQuery returns the query of the request without the "?", "" when there is none.
 func (c *wasmContext) RawQuery() string { return router.QueryOf(c.req.URL) }
-func (c *wasmContext) Body() []byte { return c.req.Body() }
+func (c *wasmContext) Body() []byte     { return c.req.Body() }
 func (c *wasmContext) GetHeader(key string) string {
 	return c.req.Header(key)
 }
@@ -457,7 +457,7 @@ func (r *wasmRouter) match(method, pathname string) (*wasmRoute, []string, int) 
 const (
 	bodyForbidden    = "Forbidden"
 	bodyUnauthorized = "Unauthorized"
-	whySingleFactor  = "single-factor caller on a route that requires MFA"
+	whySingleFactor  = "single-factor caller on a route that requires MFA (every protected route from the Internet)"
 )
 
 func bodyFor(status int) string {
@@ -468,8 +468,8 @@ func bodyFor(status int) string {
 }
 
 // gate is the access gate: 0 means serve; otherwise the status to answer and the
-// reason to log. Order: anonymous → 403; single-factor on an MFA route → 401 with
-// the step-up challenge; missing permission → 403. The zero value of Access is
+// reason to log. Order: anonymous → 403; single-factor on an MFA route, or on any protected
+// route from the Internet → 401 with the step-up challenge; missing permission → 403. The zero value of Access is
 // AccessGuarded, so a route that declares nothing is unreachable — and Validate
 // already refused to start on it.
 func (r *wasmRouter) gate(info router.RouteInfo, ctx router.Context) (status int, why string) {
@@ -484,7 +484,10 @@ func (r *wasmRouter) gate(info router.RouteInfo, ctx router.Context) (status int
 		return 403, "anonymous caller on a route requiring " + string(info.Resource)
 	}
 
-	if info.MFA && ctx.Assurance() < model.AssuranceMultiFactor {
+	// From the Internet every protected route needs the second factor, as on the self-hosted server
+	// (server/httpd): a stolen single-factor session must not be enough. The edge marks no request
+	// as local, so FromInternet is true here unless a transport says otherwise.
+	if (info.MFA || router.FromInternet(ctx)) && ctx.Assurance() < model.AssuranceMultiFactor {
 		return 401, whySingleFactor
 	}
 

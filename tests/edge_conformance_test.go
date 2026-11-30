@@ -106,6 +106,7 @@ var _ router.Context = (*conformanceCtx)(nil)
 // something that goes red.
 func TestEdgeConformance(t *testing.T) {
 	conformance.Run(t, conformance.Factory{
+		Internet: true, // the edge marks no request as local: every protected route asks for the second factor
 		New: func(t *testing.T, s conformance.Setup) (router.Router, conformance.ServeFunc) {
 			r := edge.NewRouter(edge.Config{
 				Authorize: s.Authorize,

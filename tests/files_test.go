@@ -348,3 +348,30 @@ func TestFiles_BucketFailureIs502AndKeepsTheCause(t *testing.T) {
 		t.Errorf("status = %d, want 502", ctx.status)
 	}
 }
+
+func TestFiles_PrivateServeRequiresRead(t *testing.T) {
+	s, _ := newStore(t)
+	r := &captureRouter{}
+	s.Private().Mount(r)
+	if r.getRoute == nil || r.getRoute.public || !r.getRoute.requires {
+		t.Fatal("a private store must serve only to a caller holding files/Read, never publicly")
+	}
+}
+
+func TestFiles_GeneratedKeysAreNotGuessable(t *testing.T) {
+	s, _ := newStore(t)
+	seen := map[string]bool{}
+	for i := 0; i < 20; i++ {
+		ctx := newCtx("PUT", filesPrefix, pngBytes)
+		upload(t, s, ctx)
+		key := string(ctx.written)
+		name := key[:len(key)-len(".png")]
+		if len(name) < 22 { // 16 bytes URL-safe base64 = 22 characters
+			t.Fatalf("key %q carries less than 128 bits", key)
+		}
+		if seen[name] {
+			t.Fatalf("key %q repeated", key)
+		}
+		seen[name] = true
+	}
+}

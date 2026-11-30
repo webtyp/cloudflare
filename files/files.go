@@ -10,11 +10,11 @@ package files
 
 import (
 	"webtyp.com/cloudflare/log"
+	"webtyp.com/crypto/rand"
 	"webtyp.com/filetype"
 	"webtyp.com/fmt"
 	"webtyp.com/model"
 	"webtyp.com/router"
-	"webtyp.com/unixid"
 )
 
 const (
@@ -36,12 +36,17 @@ type Bucket interface {
 // Store registers the upload and serve handlers for one bucket under one prefix.
 type Store struct {
 	bucket   Bucket
-	ids      *unixid.UnixID
 	allow    filetype.Allowlist
 	prefix   string
 	maxSize  int
 	perOwner bool
+	private  bool
 }
+
+// keyBytes is the randomness of a generated key: 128 bits from the CSPRNG. Serving is public
+// by default, so the key is the only thing between a file and a stranger: it must not be
+// guessable (a time-based id is enumerable).
+const keyBytes = 16
 
 // New builds a Store on the safe defaults: raster images only, 10 MiB.
 // prefix must end in "/" — it is matched by prefix, and the key is what hangs off it.
@@ -52,13 +57,8 @@ func New(b Bucket, prefix string) (*Store, error) {
 	if prefix == "" || prefix[len(prefix)-1] != '/' {
 		return nil, fmt.Err("files: prefix must end in /, got", prefix)
 	}
-	ids, err := unixid.NewUnixID()
-	if err != nil {
-		return nil, fmt.Err("files: id generator:", err.Error())
-	}
 	return &Store{
 		bucket:  b,
-		ids:     ids,
 		allow:   filetype.Images,
 		prefix:  prefix,
 		maxSize: DefaultMaxSize,
@@ -93,6 +93,16 @@ func (s *Store) PerOwner() *Store {
 	return s
 }
 
+// Private serves the files only to a caller that holds files/Read, for files that are not for
+// everybody (a patient's document, a signed contract). An <img src> sends the session cookie of
+// its own origin, so a private image still shows to whoever may read it.
+//
+//	store.Private()
+func (s *Store) Private() *Store {
+	s.private = true
+	return s
+}
+
 // Resource is the permission an app must grant to let a caller upload. It is exported
 // because the app is the one that decides WHO holds it: the library states the requirement,
 // the consumer's Authorizer answers it.
@@ -103,15 +113,21 @@ const Resource model.Resource = "files"
 // permission nothing enforces.
 const Action = model.Create
 
-// Mount registers both routes: uploading requires the files/Create permission, serving is
-// public because an <img src> cannot send headers.
+// Mount registers both routes: uploading requires the files/Create permission; serving is public
+// (an <img src> of another origin cannot send headers, and the generated key is not guessable)
+// unless Private asked for files/Read.
 //
 // The upload is guarded on purpose. Do NOT make it public to "fix" a 403: a write-open
 // bucket is a spam form. If uploads are rejected, the app has not told the router who the
 // caller is (edge.Config.Authn) or who may write (edge.Config.Authorize).
 func (s *Store) Mount(r router.Router) {
 	r.Put(s.prefix, s.upload).Requires(Resource, Action)
-	r.Get(s.prefix, s.serve).Public()
+	serve := r.Get(s.prefix, s.serve)
+	if s.private {
+		serve.Requires(Resource, model.Read)
+		return
+	}
+	serve.Public()
 }
 
 func (s *Store) upload(ctx router.Context) {
@@ -141,9 +157,15 @@ func (s *Store) upload(ctx router.Context) {
 	}
 
 	// The key comes from the server. The client's filename is text it chose.
-	key := s.ids.NewID() + t.Ext
-	if s.perOwner {
-		key = ctx.UserID()
+	key := ctx.UserID()
+	if !s.perOwner {
+		random, err := rand.SecretN(keyBytes)
+		if err != nil {
+			log.Fail(500, ctx.Method(), ctx.Path(), err)
+			ctx.WriteStatus(500)
+			return
+		}
+		key = random + t.Ext
 	}
 
 	if err := s.bucket.Put(key, data, t.MIME); err != nil {
