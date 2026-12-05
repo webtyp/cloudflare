@@ -22,13 +22,13 @@ require (
 	webtyp.com/context v0.0.23
 	webtyp.com/crypto v0.0.34
 	webtyp.com/files v0.0.4
-	webtyp.com/filetype v0.1.1
+	webtyp.com/filetype v0.1.3
 )
 
 require (
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/calendar v0.1.0 // indirect
-	webtyp.com/crud v0.0.22 // indirect
+	webtyp.com/crud v0.0.23 // indirect
 	webtyp.com/definitioncheck v0.0.3 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.15 // indirect
