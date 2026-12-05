@@ -20,7 +20,7 @@ require (
 
 require (
 	webtyp.com/context v0.0.23
-	webtyp.com/crypto v0.0.33
+	webtyp.com/crypto v0.0.34
 	webtyp.com/files v0.0.4
 	webtyp.com/filetype v0.1.1
 )
