@@ -5,9 +5,9 @@ go 1.26.8
 replace webtyp.com/cloudflare => ../..
 
 require (
-	webtyp.com/cloudflare v0.0.100
+	webtyp.com/cloudflare v0.0.101
 	webtyp.com/ddl v0.0.59
-	webtyp.com/model v0.2.26
+	webtyp.com/model v0.2.30
 	webtyp.com/storage v0.2.8
 )
 
