@@ -9,6 +9,7 @@ import (
 	"webtyp.com/json"
 	"webtyp.com/model"
 	"webtyp.com/router"
+	"webtyp.com/router/backend"
 	"webtyp.com/router/conformance"
 )
 
@@ -37,10 +38,10 @@ type conformanceCtx struct {
 	paramValues []string
 }
 
-func (c *conformanceCtx) Method() string { return c.method }
-func (c *conformanceCtx) Path() string   { return router.PathOf(c.path) }
+func (c *conformanceCtx) Method() string   { return c.method }
+func (c *conformanceCtx) Path() string     { return router.PathOf(c.path) }
 func (c *conformanceCtx) RawQuery() string { return router.QueryOf(c.path) }
-func (c *conformanceCtx) Body() []byte   { return c.body }
+func (c *conformanceCtx) Body() []byte     { return c.body }
 func (c *conformanceCtx) GetHeader(k string) string {
 	return c.headers[k]
 }
@@ -69,9 +70,9 @@ func (c *conformanceCtx) Param(name string) string {
 	}
 	return ""
 }
-func (c *conformanceCtx) SetCookie(router.Cookie) {}
-func (c *conformanceCtx) Cookie(string) (router.Cookie, bool) {
-	return router.Cookie{}, false
+func (c *conformanceCtx) SetCookie(backend.Cookie) {}
+func (c *conformanceCtx) Cookie(string) (backend.Cookie, bool) {
+	return backend.Cookie{}, false
 }
 
 // SetUserID records the identity. It used to be an empty method — which meant the gate could

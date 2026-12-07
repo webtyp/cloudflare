@@ -13,6 +13,7 @@ import (
 	"webtyp.com/json"
 	"webtyp.com/model"
 	"webtyp.com/router"
+	"webtyp.com/router/backend"
 )
 
 const bookmarkKey = "d1_bookmark"
@@ -171,7 +172,7 @@ func (c *wasmContext) Encode(v model.Encodable) error {
 	return err
 }
 
-func (c *wasmContext) SetCookie(cookie router.Cookie) {
+func (c *wasmContext) SetCookie(cookie backend.Cookie) {
 	var s string
 	s = fmt.Sprintf("%s=%s; Path=%s", cookie.Name, cookie.Value, cookie.Path)
 	if cookie.Domain != "" {
@@ -187,11 +188,11 @@ func (c *wasmContext) SetCookie(cookie router.Cookie) {
 		s += "; HttpOnly"
 	}
 	switch cookie.SameSite {
-	case router.SameSiteLax:
+	case backend.SameSiteLax:
 		s += "; SameSite=Lax"
-	case router.SameSiteStrict:
+	case backend.SameSiteStrict:
 		s += "; SameSite=Strict"
-	case router.SameSiteNone:
+	case backend.SameSiteNone:
 		s += "; SameSite=None"
 	}
 
@@ -203,10 +204,10 @@ func (c *wasmContext) SetCookie(cookie router.Cookie) {
 	}
 }
 
-func (c *wasmContext) Cookie(name string) (router.Cookie, bool) {
+func (c *wasmContext) Cookie(name string) (backend.Cookie, bool) {
 	h := c.req.Header("Cookie")
 	if h == "" {
-		return router.Cookie{}, false
+		return backend.Cookie{}, false
 	}
 
 	// Manual parsing of "Cookie" header: name1=val1; name2=val2
@@ -228,10 +229,10 @@ func (c *wasmContext) Cookie(name string) (router.Cookie, bool) {
 		for end < len(h) && h[end] != ';' {
 			end++
 		}
-		return router.Cookie{Name: name, Value: h[start:end]}, true
+		return backend.Cookie{Name: name, Value: h[start:end]}, true
 	}
 
-	return router.Cookie{}, false
+	return backend.Cookie{}, false
 }
 
 type wasmRoute struct {
@@ -654,4 +655,5 @@ func (r *wasmRouter) gateAndServe(ctx router.Context) {
 
 var _ router.Router = (*wasmRouter)(nil)
 var _ router.Context = (*wasmContext)(nil)
+var _ backend.Cookies = (*wasmContext)(nil)
 var _ router.Route = (*wasmRoute)(nil)

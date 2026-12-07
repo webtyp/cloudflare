@@ -11,6 +11,7 @@ import (
 	"webtyp.com/fmt"
 	"webtyp.com/model"
 	"webtyp.com/router"
+	"webtyp.com/router/backend"
 )
 
 const filesPrefix = "/api/files/"
@@ -37,7 +38,7 @@ func newCtx(method, path string, body []byte) *fakeCtx {
 
 func (c *fakeCtx) Method() string            { return c.method }
 func (c *fakeCtx) Path() string              { return router.PathOf(c.path) }
-func (c *fakeCtx) RawQuery() string { return router.QueryOf(c.path) }
+func (c *fakeCtx) RawQuery() string          { return router.QueryOf(c.path) }
 func (c *fakeCtx) Body() []byte              { return c.body }
 func (c *fakeCtx) GetHeader(k string) string { return c.headers[k] }
 func (c *fakeCtx) SetHeader(k, v string)     { c.headers[k] = v }
@@ -45,7 +46,7 @@ func (c *fakeCtx) WriteStatus(code int)      { c.status = code }
 func (c *fakeCtx) SetValue(k, v string)      {}
 func (c *fakeCtx) Value(k string) string     { return "" }
 func (c *fakeCtx) Param(k string) string     { return "" }
-func (c *fakeCtx) SetCookie(router.Cookie)   {}
+func (c *fakeCtx) SetCookie(backend.Cookie)  {}
 
 // SetUserID and UserID record the identity for real. They used to be an empty setter and a
 // hardcoded "": a fake that could not hold a caller, so the gate could never see one. That is
@@ -62,8 +63,8 @@ func (c *fakeCtx) Decode(into model.Decodable) error {
 func (c *fakeCtx) Encode(v model.Encodable) error {
 	return nil
 }
-func (c *fakeCtx) Cookie(string) (router.Cookie, bool) {
-	return router.Cookie{}, false
+func (c *fakeCtx) Cookie(string) (backend.Cookie, bool) {
+	return backend.Cookie{}, false
 }
 func (c *fakeCtx) Write(b []byte) (int, error) {
 	c.written = append(c.written, b...)
