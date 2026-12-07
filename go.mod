@@ -4,7 +4,7 @@ go 1.26.8
 
 require (
 	webtyp.com/await v0.1.2
-	webtyp.com/ddl v0.0.59
+	webtyp.com/ddl v0.0.62
 	webtyp.com/fmt v1.0.4
 	webtyp.com/jsvalue v0.1.6
 	webtyp.com/orm v0.12.45
