@@ -5,7 +5,7 @@ go 1.26.8
 replace webtyp.com/cloudflare => ../..
 
 require (
-	webtyp.com/cloudflare v0.0.103
+	webtyp.com/cloudflare v0.0.104
 	webtyp.com/ddl v0.0.62
 	webtyp.com/model v0.2.30
 	webtyp.com/storage v0.2.9
@@ -14,7 +14,7 @@ require (
 require (
 	webtyp.com/await v0.1.2 // indirect
 	webtyp.com/calendar v0.1.0 // indirect
-	webtyp.com/crud v0.0.28 // indirect
+	webtyp.com/crud v0.0.31 // indirect
 	webtyp.com/definitioncheck v0.0.3 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.17 // indirect
