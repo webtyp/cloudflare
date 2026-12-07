@@ -10,8 +10,8 @@ webtyp.com/definitioncheck v0.0.3 h1:UmweMhkBHcBCYFGFHfFalO5wh8xAi440eNdgc5nisDM
 webtyp.com/definitioncheck v0.0.3/go.mod h1:J2/suHUXVvG4ftwi4Cp3EzlBSBLf35qznVPHYSwbpAA=
 webtyp.com/escape v0.1.0 h1:LvAiviOM15TUiJBUK4CO7TLp3oAQ+GoKunaVTVKsklA=
 webtyp.com/escape v0.1.0/go.mod h1:77ZTqob2u8NA2FUu723FzajXwcTk4ddlWWLXtKyOfO4=
-webtyp.com/events v0.1.15 h1:X+t9hxF+JAv26e3oZrJWdHTZ8Z0qMrCjRI3XhwYOm1Q=
-webtyp.com/events v0.1.15/go.mod h1:e+SCUu3XC8VeN3G3p1/jtW/zB5uQhftafbKaQT7MpkY=
+webtyp.com/events v0.1.17 h1:6by8SFqF5HTYyzsVPANNQdvpCUgVeokYeob0EGw1yyU=
+webtyp.com/events v0.1.17/go.mod h1:ZJz3p90AmAY6jAxudX+rCYoXfmoVzdCTbutAGiq2X8o=
 webtyp.com/files v0.0.4 h1:eWHZxuxfyTUEseiqsAORerCby0Q5pgE90NrrB6IMi7w=
 webtyp.com/files v0.0.4/go.mod h1:60eXoQBgpphr/NVhRJq1cueKzpHCzjbp0gml2uz3MQg=
 webtyp.com/filetype v0.1.3 h1:2DwOAQzgidFJMWD+ZPSPA/tIIgGU3KLkYwCjJQhS5eg=
